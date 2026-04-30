@@ -1,13 +1,35 @@
 {
   "name": "cat-task-reminder",
   "version": "1.0.0",
+  "description": "A cute desktop pet app with task timer",
   "private": true,
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dev": "electron ."
+    "dev": "electron .",
+    "build": "electron-builder --mac dmg"
   },
+  "author": "eva111va",
+  "license": "MIT",
   "devDependencies": {
-    "electron": "^41.3.0"
+    "electron": "^41.3.0",
+    "electron-builder": "^26.8.1"
+  },
+  "build": {
+    "appId": "com.eva.cat-task-reminder",
+    "productName": "猫咪任务提醒器",
+    "mac": {
+      "category": "public.app-category.productivity",
+      "icon": "图标猫咪.png",
+      "target": ["dmg"]
+    },
+    "dmg": {
+      "title": "猫咪任务提醒器 ${version}",
+      "icon": "图标猫咪.png"
+    },
+    "files": [
+      "**/*",
+      "!node_modules/**/*"
+    ]
   }
 }
