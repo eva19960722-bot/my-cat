@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>Cat Task Reminder</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+
+      html, body {
+        width: 100%; height: 100%;
+        background: transparent;
+        overflow: hidden;
+        font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial;
+        color: #f5f5f5;
+      }
+
+      /* 整体布局：从下往上，猫咪在底部，UI 在上方 */
+      #root {
+        width: 100%; height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+      }
+
+      /* 猫咪：可以拖动来移动窗口，也可以点击来切换面板 */
+      #cat {
+        flex-shrink: 0;
+        cursor: move;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+      }
+
+      #cat img {
+        width: 200px;
+        height: auto;
+        display: block;
+      }
+
+      /* 任务面板：默认隐藏，点击猫咪后显示在猫咪上方 */
+      #panel {
+        display: none;
+        flex-direction: column;
+        gap: 8px;
+        width: 340px;
+        background: #000;
+        border: 1px solid rgba(255,255,255,0.2);
+        border-radius: 20px;
+        padding: 16px;
+        box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+        margin-bottom: 8px;
+        -webkit-app-region: no-drag;
+      }
+
+      #panel.show { display: flex; }
+
+      .panel-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: rgba(245,245,245,0.8);
+        margin-bottom: 4px;
+      }
+
+      .fields {
+        display: flex;
+        gap: 8px;
+      }
+
+      .field {
+        flex: 1;
+        background: rgba(255,255,255,0.1);
+        border: 1px solid rgba(255,255,255,0.14);
+        border-radius: 12px;
+        padding: 10px 12px;
+      }
+
+      .field.small { flex: 0 0 100px; }
+
+      label {
+        display: block;
+        font-size: 11px;
+        color: rgba(245,245,245,0.6);
+        margin-bottom: 6px;
+      }
+
+      input {
+        width: 100%;
+        font-size: 14px;
+        color: #f5f5f5;
+        background: transparent;
+        border: none;
+        outline: none;
+      }
+
+      input::placeholder { color: rgba(245,245,245,0.35); }
+
+      .btns {
+        display: flex;
+        gap: 8px;
+      }
+
+      button {
+        flex: 1;
+        appearance: none;
+        border: none;
+        cursor: pointer;
+        border-radius: 12px;
+        padding: 10px;
+        background: rgba(255,255,255,0.12);
+        color: #f5f5f5;
+        border: 1px solid rgba(255,255,255,0.18);
+        font-size: 13px;
+        font-weight: 600;
+        -webkit-app-region: no-drag;
+        transition: background 120ms;
+      }
+
+      button:hover { background: rgba(255,255,255,0.2); }
+      button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+      .btn-ghost {
+        background: transparent;
+        color: rgba(245,245,245,0.6);
+      }
+
+      #status {
+        font-size: 12px;
+        color: rgba(245,245,245,0.55);
+        text-align: center;
+      }
+
+      #alert {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: transparent;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 20px;
+        z-index: 9999;
+        -webkit-app-region: no-drag;
+      }
+
+      #alert.show { display: flex; }
+
+      #alert img {
+        max-width: 100%;
+        max-height: 90%;
+        width: auto;
+        height: auto;
+        object-fit: contain;
+        cursor: pointer;
+        filter: drop-shadow(0 8px 24px rgba(0,0,0,0.4));
+        transform: scale(2);
+      }
+
+      #alert-task {
+        font-size: 32px;
+        font-weight: 800;
+        color: #fff;
+        text-shadow: 0 3px 16px rgba(0,0,0,0.9), 0 1px 4px rgba(0,0,0,0.6);
+        background: rgba(0,0,0,0.3);
+        padding: 12px 24px;
+        border-radius: 16px;
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+      }
+
+      #alert-hint {
+        font-size: 15px;
+        color: rgba(255,255,255,0.85);
+        text-shadow: 0 2px 8px rgba(0,0,0,0.8);
+        background: rgba(0,0,0,0.25);
+        padding: 8px 16px;
+        border-radius: 12px;
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <div id="panel">
+        <div class="panel-title">设置任务提醒</div>
+        <div class="fields">
+          <div class="field">
+            <label for="taskInput">任务</label>
+            <input id="taskInput" type="text" placeholder="专注写作 / 喝水…" maxlength="80" autocomplete="off" />
+          </div>
+          <div class="field small">
+            <label for="minsInput">分钟</label>
+            <input id="minsInput" type="number" placeholder="25" min="1" max="9999" />
+          </div>
+        </div>
+        <div class="btns">
+          <button id="startBtn">开始</button>
+          <button id="cancelBtn" class="btn-ghost" disabled>取消</button>
+        </div>
+        <div id="status">点击猫咪关闭面板</div>
+      </div>
+
+      <div id="cat">
+        <img id="catImg" src="1cat睡觉.gif" alt="cat" />
+      </div>
+    </div>
+
+    <div id="alert">
+      <div id="alert-task"></div>
+      <img id="alertImg" src="2cat看着我.gif" alt="cat alert" />
+      <div id="alert-hint">点击猫咪关闭提醒</div>
+    </div>
+
+    <script>
+      const panel   = document.getElementById("panel");
+      const cat     = document.getElementById("cat");
+      const taskInput = document.getElementById("taskInput");
+      const minsInput = document.getElementById("minsInput");
+      const startBtn  = document.getElementById("startBtn");
+      const cancelBtn = document.getElementById("cancelBtn");
+      const statusEl  = document.getElementById("status");
+      const alertEl   = document.getElementById("alert");
+      const alertTask = document.getElementById("alert-task");
+      const alertImg  = document.getElementById("alertImg");
+
+      let timerId = null;
+      let endAt   = null;
+      let running = false;
+      let task    = "";
+
+      // 长按拖拽移动窗口，点击切换面板
+      let dragStartX = 0, dragStartY = 0;
+      let pressTimer = null;
+      let isDragging = false;
+
+      cat.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        dragStartX = e.screenX;
+        dragStartY = e.screenY;
+        isDragging = false;
+
+        // 长按 200ms 后进入拖拽模式，切换成抱走GIF
+        pressTimer = setTimeout(() => {
+          isDragging = true;
+          catImg.src = "抱走.gif";
+        }, 200);
+
+        const onMove = (e) => {
+          if (!isDragging) return;
+          const dx = e.screenX - dragStartX;
+          const dy = e.screenY - dragStartY;
+          if (dx !== 0 || dy !== 0) {
+            window.electronAPI.moveWindow(dx, dy);
+            dragStartX = e.screenX;
+            dragStartY = e.screenY;
+          }
+        };
+
+        const onUp = () => {
+          clearTimeout(pressTimer);
+          document.removeEventListener("mousemove", onMove);
+          document.removeEventListener("mouseup", onUp);
+          if (isDragging) {
+            // 松开后恢复睡觉GIF
+            catImg.src = "1cat睡觉.gif";
+          } else {
+            // 短按 = 点击，切换面板
+            if (alertEl.classList.contains("show")) return;
+            panel.classList.toggle("show");
+            if (panel.classList.contains("show")) taskInput.focus();
+          }
+          isDragging = false;
+        };
+
+        document.addEventListener("mousemove", onMove);
+        document.addEventListener("mouseup", onUp);
+      });
+
+      // 开始倒计时
+      startBtn.addEventListener("click", () => {
+        const t = taskInput.value.trim();
+        const m = Number(minsInput.value);
+        if (!t) { taskInput.focus(); return; }
+        if (!m || m <= 0) { minsInput.focus(); return; }
+
+        task = t;
+        running = true;
+        endAt = Date.now() + m * 60 * 1000;
+        panel.classList.remove("show");
+        startBtn.disabled = true;
+        cancelBtn.disabled = false;
+        statusEl.textContent = `${t} · 倒计时中`;
+
+        // prime audio
+        try {
+          if (!window._ac) window._ac = new (window.AudioContext || window.webkitAudioContext)();
+          if (window._ac.state === "suspended") window._ac.resume();
+        } catch(_) {}
+
+        timerId = setInterval(tick, 500);
+        tick();
+      });
+
+      // 取消
+      cancelBtn.addEventListener("click", () => {
+        clearInterval(timerId);
+        running = false;
+        endAt = null;
+        startBtn.disabled = false;
+        cancelBtn.disabled = true;
+        statusEl.textContent = "点击猫咪关闭面板";
+      });
+
+      // Enter 提交
+      [taskInput, minsInput].forEach(el => {
+        el.addEventListener("keydown", e => { if (e.key === "Enter") startBtn.click(); });
+      });
+
+      function tick() {
+        if (!running || !endAt) return;
+        const rem = endAt - Date.now();
+        if (rem <= 0) {
+          clearInterval(timerId);
+          running = false;
+          showAlert();
+        } else {
+          const s = Math.ceil(rem / 1000);
+          const mm = String(Math.floor(s / 60)).padStart(2, "0");
+          const ss = String(s % 60).padStart(2, "0");
+          statusEl.textContent = `${task} · ${mm}:${ss}`;
+        }
+      }
+
+      function showAlert() {
+        alertTask.textContent = task;
+        window.electronAPI.showAlert();
+        alertEl.classList.add("show");
+        startBtn.disabled = false;
+        cancelBtn.disabled = true;
+        playBeep();
+      }
+
+      alertImg.addEventListener("click", () => {
+        alertEl.classList.remove("show");
+        window.electronAPI.hideAlert();
+        statusEl.textContent = "点击猫咪关闭面板";
+      });
+
+      function playBeep() {
+        try {
+          const ac = window._ac || new (window.AudioContext || window.webkitAudioContext)();
+          window._ac = ac;
+          if (ac.state === "suspended") ac.resume();
+          [[880,180],[1320,160],[1760,130],[1320,160]].reduce((t, [f, d]) => {
+            const o = ac.createOscillator();
+            const g = ac.createGain();
+            o.frequency.value = f;
+            g.gain.setValueAtTime(0.0001, ac.currentTime + t/1000);
+            g.gain.exponentialRampToValueAtTime(0.08, ac.currentTime + t/1000 + 0.01);
+            g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + (t+d)/1000);
+            o.connect(g); g.connect(ac.destination);
+            o.start(ac.currentTime + t/1000);
+            o.stop(ac.currentTime + (t+d)/1000 + 0.02);
+            return t + d + 60;
+          }, 0);
+        } catch(_) {}
+      }
+    </script>
+  </body>
+</html>
